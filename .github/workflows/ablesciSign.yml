@@ -3,7 +3,8 @@ name: AbleSci Auto Sign
 on:
   workflow_dispatch:
   schedule:
-    - cron: '40 13,23 * * *'  # UTC时间(北京时间为21:40和次日7:40)
+    # UTC 02:02，对应北京时间每天 10:02（避开整点 02:00 可减少调度延迟）
+    - cron: '2 2 * * *'
 
 permissions:
   contents: read
@@ -12,6 +13,25 @@ jobs:
   sign:
     runs-on: ubuntu-latest
     steps:
+      - name: Random delay within 10:00-11:00
+        if: github.event_name == 'schedule'
+        run: |
+          NOW_TS=$(date +%s)
+          # 计算当天北京时间 10:58:00 的时间戳（预留 2 分钟给环境安装与签到）
+          TODAY=$(TZ='Asia/Shanghai' date +%Y-%m-%d)
+          END_TS=$(date -d "${TODAY} 10:58:00 +0800" +%s)
+          MAX_WAIT=$(( END_TS - NOW_TS ))
+
+          echo "当前北京时间: $(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M:%S')"
+
+          if [ "$MAX_WAIT" -gt 0 ]; then
+            SLEEP_SEC=$(shuf -i 0-"$MAX_WAIT" -n 1)
+            echo "随机延迟 ${SLEEP_SEC} 秒（约 $(( SLEEP_SEC / 60 )) 分钟）后执行签到..."
+            sleep "$SLEEP_SEC"
+          else
+            echo "当前时间已接近或超过 10:58，立即执行签到"
+          fi
+
       - name: Checkout code
         uses: actions/checkout@v4
 
